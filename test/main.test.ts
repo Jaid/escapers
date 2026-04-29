@@ -130,7 +130,7 @@ describe('escapePowershell', () => {
       testThis(escape => escape`echo ${array}`, 'echo bar \'Burger King\'')
     })
   })
-  describe.if(Boolean(Bun.which('pwsh') ?? Bun.which('powershell')))('real', () => {
+  describe.if(process.platform === 'win32' && Boolean(Bun.which('pwsh') ?? Bun.which('powershell')))('real', () => {
     test('basic', async () => {
       const pwshScript = escapePowershell`Write-Output ${fixtures.space}`
       const pwshExecutable = Bun.which('pwsh') ?? Bun.which('powershell')!
@@ -367,18 +367,16 @@ describe('escapeRustString', () => {
   describe.if(Boolean(Bun.which('rustc')))('real', () => {
     test('basic', async () => {
       const rustCode = `fn main() { let text = ${escapeRustString`${fixtures.space}`}; println!("{}", text); }`
-      const temporaryFile = String.raw`${import.meta.dir}\temp-rust-test.rs`
+      const temporaryFile = path.join(import.meta.dir, 'temp-rust-test.rs')
+      const outFile = path.join(import.meta.dir, process.platform === 'win32' ? 'temp-rust-test.exe' : 'temp-rust-test')
       await Bun.write(temporaryFile, rustCode)
       try {
         const rustc = Bun.which('rustc')!
-        const outFile = String.raw`${import.meta.dir}\temp-rust-test.exe`
         await Bun.$`${rustc} ${temporaryFile} -o ${outFile}`.quiet()
         const result = await Bun.$`${outFile}`.text()
         expect(result.trim()).toBe(fixtures.space)
       } finally {
-        await Bun.$`rm ${temporaryFile}`.quiet().nothrow()
-        await Bun.$`rm ${import.meta.dir}\\temp-rust-test.exe`.quiet().nothrow()
-        await Bun.$`rm ${import.meta.dir}\\temp-rust-test.pdb`.quiet().nothrow()
+        await Bun.$`rm -f ${temporaryFile} ${outFile} ${path.join(import.meta.dir, 'temp-rust-test.pdb')}`.quiet().nothrow()
       }
     })
   })
