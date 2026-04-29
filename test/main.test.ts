@@ -1,6 +1,10 @@
 import {describe, expect, test} from 'bun:test'
 
+import * as path from 'forward-slash-path'
+
 import {escapeBash, escapeJavascriptString, escapeJsonString, escapePowershell, escapePowershellString, escapePythonString, escapeRustString, escapeXmlAttribute, escapeYamlString} from '../src/main.ts'
+
+const escapedControlCharacters = (value: string) => value.replaceAll('\r', String.raw`\r`).replaceAll('\n', String.raw`\n`)
 
 const fixtures = {
   foo: 'bar',
@@ -13,6 +17,9 @@ const fixtures = {
   specials: '< ( $ ^ # ` \' - : " ඩ \\ ! + ; | & * ) >',
   multiline: '①\r\n②\n',
 }
+const escapedMultilineSingleQuoted = `'${escapedControlCharacters(fixtures.multiline)}'`
+const escapedMultilineDoubleQuoted = `"${escapedControlCharacters(fixtures.multiline)}"`
+
 const testFixture = (input: ((escape: Function) => string) | string, escapeFunction: (value: string) => string, expectedResult: RegExp | string) => {
   const result = typeof input === 'string' ? escapeFunction(input) : input(escapeFunction)
   if (expectedResult instanceof RegExp) {
@@ -406,7 +413,7 @@ describe('escapeJavascriptString', () => {
       testThis(fixtures.specials, '\'<\ ( $ ^ # ` \\\' - : " ඩ \\\\ ! + ; | & * ) >\'')
     })
     test('multiline', () => {
-      testThis(fixtures.multiline, '\'①\\r\\n②\\n\'')
+      testThis(fixtures.multiline, escapedMultilineSingleQuoted)
     })
   })
   describe('template literal', () => {
@@ -467,7 +474,7 @@ describe('escapePythonString', () => {
       testThis(fixtures.specials, '\'<\ ( $ ^ # ` \\\' - : " ඩ \\\\ ! + ; | & * ) >\'')
     })
     test('multiline', () => {
-      testThis(fixtures.multiline, '\'①\\r\\n②\\n\'')
+      testThis(fixtures.multiline, escapedMultilineSingleQuoted)
     })
   })
   describe('template literal', () => {
@@ -541,7 +548,7 @@ describe('escapeJsonString', () => {
       testThis(fixtures.specials, '"< ( $ ^ # ` \' - : \\" ඩ \\\\ ! + ; | & * ) >"')
     })
     test('multiline', () => {
-      testThis(fixtures.multiline, '"①\\r\\n②\\n"')
+      testThis(fixtures.multiline, escapedMultilineDoubleQuoted)
     })
     test('escapes control characters', () => {
       const result = escapeJsonString('test\u0000\u0001\u001Fcontrol')
