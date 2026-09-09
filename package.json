@@ -15,7 +15,7 @@
     "#src/*": "./src/*"
   },
   "scripts": {
-    "test": "bun test",
+    "test": "bun test --max-concurrency 1 ./test",
     "build": "build_lib --verbose"
   },
   "dependencies": {
