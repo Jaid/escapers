@@ -190,8 +190,9 @@ describe('literal delimiters', () => {
     expect(escapeOccurrences('a$$b', '$$')).toBe(String.raw`a\$$b`)
   })
 })
-test('public exports remain the nine escapers', () => {
+test('public exports contain only the default factory and named built-in escapers', () => {
   expect(Object.keys(escapers).toSorted()).toEqual([
+    'default',
     'escapeBash',
     'escapeJavascriptString',
     'escapeJsonString',

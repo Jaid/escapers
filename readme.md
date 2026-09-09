@@ -10,7 +10,7 @@ bun add escapers
 
 ## Usage
 
-The package exports nine functions. Each accepts a string directly or works as a template tag. There are no public options, configuration objects or additional type exports.
+The package provides `createEscaper` as its default export and nine built-in escapers as named exports. Every escaper accepts a string directly or works as a template tag. Internal helpers are not part of the public API.
 
 ```ts
 import {escapeBash, escapePowershell, escapePowershellString, escapePythonString, escapeXmlAttribute, escapeYamlString} from 'escapers'
@@ -65,6 +65,47 @@ const json = escapeJsonString`{"values": ${['hello', 123]}}`
 const rust = escapeRustString`let text = ${'hello'};`
 // let text = "hello";
 ```
+
+## Custom escapers
+
+The default export, `createEscaper(escapeValue, finalizeArray?)`, adds the same direct-call and template-tag interface to any string encoder. The first callback receives a string and returns its escaped representation, including any required quotes. The optional second callback formats an array of strings that have already been escaped.
+
+For example, a caller such as `remote-target` can define its own POSIX-shell quoting without adopting the Bash-specific carriage-return handling of `escapeBash`:
+
+```ts
+import createEscaper from 'escapers'
+
+const escapePosix = createEscaper(
+  value => `'${value.replaceAll("'", "'\"'\"'")}'`,
+  items => items.join(' '),
+)
+
+escapePosix("can't")
+// 'can'"'"'t'
+
+escapePosix`cat -- ${['notes.txt', 'draft 1.txt']}`
+// cat -- 'notes.txt' 'draft 1.txt'
+```
+
+The factory only handles the function/tag interface, string conversion and array formatting. The encoder remains responsible for correctness in its target syntax. This POSIX example is not a universal shell encoder; in particular, it does not support NUL or compensate for Git Bash discarding literal carriage returns.
+
+Without an array formatter, an array substitution goes through `String(array)` and the scalar encoder once. With a formatter, each element goes through `String(item)` and the scalar encoder separately before the formatter runs. The formatter also receives empty arrays, so it controls whether they become an empty string, `[]` or something else. Nested arrays are stringified rather than recursively formatted. Direct calls still accept only strings.
+
+Existing escapers can also supply the scalar encoder when only array syntax needs customization:
+
+```ts
+import createEscaper, {escapePowershellString} from 'escapers'
+
+const escapePowershellArray = createEscaper(
+  escapePowershellString,
+  items => `@(${items.join(', ')})`,
+)
+
+escapePowershellArray`$values = ${['Don’t', '$HOME']}`
+// $values = @('Don’’t', '$HOME')
+```
+
+Both callbacks are synchronous. Their output is inserted literally, without a second escaping pass, and their errors propagate to the caller. Only substitutions are processed; trusted template text remains unchanged. Create the escaper once and reuse it. TypeScript infers both call signatures, and `ReturnType<typeof createEscaper>` can be used when an explicit escaper type is needed.
 
 ## Template boundaries
 
