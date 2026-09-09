@@ -4,7 +4,6 @@
   "type": "module",
   "description": "Template-tag-friendly escapers for shells, strings and markup.",
   "author": "Jaid <jaid.jsx@gmail.com> (https://github.com/Jaid)",
-  "funding": "https://github.com/sponsors/Jaid",
   "license": "MIT",
   "repository": {
     "type": "git",
