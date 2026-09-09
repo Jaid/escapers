@@ -10,19 +10,14 @@
     "type": "git",
     "url": "git+https://github.com/Jaid/escapers.git"
   },
-  "exports": {
-    ".": {
-      "types": "./src/main.ts",
-      "default": "./src/main.ts"
-    }
-  },
   "imports": {
     "#/*": "./*",
     "#root/*": "./*",
     "#src/*": "./src/*"
   },
   "scripts": {
-    "test": "bun test --max-concurrency 1 ./test"
+    "test": "bun test",
+    "build": "build_lib --verbose"
   },
   "dependencies": {
     "es-toolkit": "^1.52.0",
