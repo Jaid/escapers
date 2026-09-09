@@ -3,6 +3,7 @@ import {describe, expect, test} from 'bun:test'
 import * as path from 'forward-slash-path'
 
 import {escapeBash, escapeJavascriptString, escapeJsonString, escapePowershell, escapePowershellString, escapePythonString, escapeRustString, escapeXmlAttribute, escapeYamlString} from '../src/main.ts'
+import {bash, powershell, python, run, runPowershell} from './lib/runtime.ts'
 
 const escapedControlCharacters = (value: string) => value.replaceAll('\r', String.raw`\r`).replaceAll('\n', String.raw`\n`)
 const fixtures = {
@@ -12,13 +13,13 @@ const fixtures = {
   space: 'Burger King',
   singleQuote: 'McDonald\'s',
   doubleQuote: '"Amogus"',
-  quotes: 'It\'s a so-called "wigger".',
+  quotes: 'It\'s a so-called "widget".',
   specials: '< ( $ ^ # ` \' - : " ඩ \\ ! + ; | & * ) >',
   multiline: '①\r\n②\n',
 }
 const escapedMultilineSingleQuoted = `'${escapedControlCharacters(fixtures.multiline)}'`
 const escapedMultilineDoubleQuoted = `"${escapedControlCharacters(fixtures.multiline)}"`
-const testFixture = (input: ((escape: Function) => string) | string, escapeFunction: (value: string) => string, expectedResult: RegExp | string) => {
+const testFixture = (input: ((escape: typeof escapeBash) => string) | string, escapeFunction: typeof escapeBash, expectedResult: RegExp | string) => {
   const result = typeof input === 'string' ? escapeFunction(input) : input(escapeFunction)
   if (expectedResult instanceof RegExp) {
     expect(result).toMatch(expectedResult)
@@ -27,42 +28,42 @@ const testFixture = (input: ((escape: Function) => string) | string, escapeFunct
   }
 }
 describe('escapeBash', () => {
-  const executableFile = Bun.which('bash')
+  const executableFile = bash
   const testThis = (input: Parameters<typeof testFixture>[0], expectedResult: Parameters<typeof testFixture>[2]) => {
     testFixture(input, escapeBash, expectedResult)
   }
   describe('fixture', () => {
     test('basic', () => {
-      testThis(fixtures.foo, 'bar')
+      testThis(fixtures.foo, "'bar'")
     })
     test('empty', () => {
-      testThis(fixtures.empty, '\'\'')
+      testThis(fixtures.empty, "''")
     })
     test('pseudoEmpty', () => {
-      testThis(fixtures.pseudoEmpty, '\u200B')
+      testThis(fixtures.pseudoEmpty, "'​'")
     })
     test('space', () => {
-      testThis(fixtures.space, '\'Burger King\'')
+      testThis(fixtures.space, "'Burger King'")
     })
     test('singleQuote', () => {
-      testThis(fixtures.singleQuote, '"McDonald\'s"')
+      testThis(fixtures.singleQuote, String.raw`'McDonald'\''s'`)
     })
     test('doubleQuote', () => {
-      testThis(fixtures.doubleQuote, '\'"Amogus"\'')
+      testThis(fixtures.doubleQuote, "'\"Amogus\"'")
     })
     test('quotes', () => {
-      testThis(fixtures.quotes, String.raw`"It's a so-called \"wigger\"."`)
+      testThis(fixtures.quotes, String.raw`'It'\''s a so-called "widget".'`)
     })
     test('specials', () => {
-      testThis(fixtures.specials, '"< ( \\$ ^ # \\` \' - : \\" ඩ \\\\ \\! + ; | & * ) >"')
+      testThis(fixtures.specials, "'< ( $ ^ # ` '\\'' - : \" ඩ \\ ! + ; | & * ) >'")
     })
     test('multiline', () => {
-      testThis(fixtures.multiline, '\'①\r\n②\n\'')
+      testThis(fixtures.multiline, "'①'$'\\r''\n②\n'")
     })
   })
   describe('template literal', () => {
     test('simple', () => {
-      testThis(escape => escape`echo ${fixtures.foo} 1`, 'echo bar 1')
+      testThis(escape => escape`echo ${fixtures.foo} 1`, "echo 'bar' 1")
     })
     test('escaping', () => {
       testThis(escape => escape`echo ${fixtures.space} 1`, 'echo \'Burger King\' 1')
@@ -72,13 +73,13 @@ describe('escapeBash', () => {
     })
     test('array input', () => {
       const array = [fixtures.foo, fixtures.space]
-      testThis(escape => escape`cmd ${array}`, 'cmd bar \'Burger King\'')
+      testThis(escape => escape`cmd ${array}`, "cmd 'bar' 'Burger King'")
     })
   })
-  describe.if(Boolean(executableFile) && process.platform !== 'win32')('real', () => {
+  describe.if(Boolean(executableFile))('real', () => {
     test('basic', async () => {
-      const bashScript = escapeBash`printf ${fixtures.space}`
-      const result = await Bun.$`bash -c ${bashScript}`.text()
+      const bashScript = escapeBash`printf '%s' ${fixtures.space}`
+      const result = await run([bash!, '--noprofile', '--norc', '-c', bashScript])
       expect(result).toBe(fixtures.space)
     })
   })
@@ -89,54 +90,49 @@ describe('escapePowershell', () => {
   }
   describe('fixture', () => {
     test('basic', () => {
-      testThis(fixtures.foo, 'bar')
+      testThis(fixtures.foo, "'bar'")
     })
     test('empty', () => {
-      testThis(fixtures.empty, '\'\'')
+      testThis(fixtures.empty, "''")
     })
     test('pseudoEmpty', () => {
-      testThis(fixtures.pseudoEmpty, '\u200B')
+      testThis(fixtures.pseudoEmpty, "'​'")
     })
     test('space', () => {
-      testThis(fixtures.space, '\'Burger King\'')
+      testThis(fixtures.space, "'Burger King'")
     })
     test('singleQuote', () => {
-      testThis(fixtures.singleQuote, '"McDonald\'s"')
+      testThis(fixtures.singleQuote, "'McDonald''s'")
     })
     test('doubleQuote', () => {
-      testThis(fixtures.doubleQuote, '\'"Amogus"\'')
+      testThis(fixtures.doubleQuote, "'\"Amogus\"'")
     })
     test('quotes', () => {
-      testThis(fixtures.quotes, '\'It\'\'s a so-called "wigger".\'')
+      testThis(fixtures.quotes, "'It''s a so-called \"widget\".'")
     })
     test('specials', () => {
-      testThis(fixtures.specials, '\'< ( $ ^ # ` \'\' - : " ඩ \\ ! + ; | & * ) >\'')
+      testThis(fixtures.specials, "'< ( $ ^ # ` '' - : \" ඩ \\ ! + ; | & * ) >'")
     })
     test('multiline', () => {
-      testThis(fixtures.multiline, '\'①\r\n②\n\'')
+      testThis(fixtures.multiline, "'①\r\n②\n'")
     })
   })
   describe('template literal', () => {
     test('simple', () => {
-      testThis(escape => escape`echo ${fixtures.foo} 1`, 'echo bar 1')
+      testThis(escape => escape`echo ${fixtures.foo} 1`, "echo 'bar' 1")
     })
     test('escaping', () => {
       testThis(escape => escape`echo ${fixtures.space} 1`, 'echo \'Burger King\' 1')
     })
     test('array input', () => {
       const array = [fixtures.foo, fixtures.space]
-      testThis(escape => escape`echo ${array}`, 'echo bar \'Burger King\'')
+      testThis(escape => escape`echo ${array}`, "echo 'bar' 'Burger King'")
     })
   })
-  describe.if(process.platform === 'win32' && Boolean(Bun.which('pwsh') ?? Bun.which('powershell')))('real', () => {
+  describe.if(Boolean(powershell))('real', () => {
     test('basic', async () => {
-      const pwshScript = escapePowershell`Write-Output ${fixtures.space}`
-      const pwshExecutable = Bun.which('pwsh') ?? Bun.which('powershell')!
-      const proc = Bun.spawn([pwshExecutable, '-NoProfile', '-Command', pwshScript], {
-        stdout: 'pipe',
-      })
-      const result = await new Response(proc.stdout).text()
-      expect(result.trim()).toBe(fixtures.space)
+      const script = `function Capture-Argument { [Console]::Write($args[0]) }; Capture-Argument ${escapePowershell(fixtures.space)}`
+      expect(await runPowershell(script)).toBe(fixtures.space)
     })
   })
 })
@@ -146,38 +142,38 @@ describe('escapePowershellString', () => {
   }
   describe('fixture', () => {
     test('basic', () => {
-      testThis(fixtures.foo, '\'bar\'')
+      testThis(fixtures.foo, "'bar'")
     })
     test('empty', () => {
-      testThis(fixtures.empty, '\'\'')
+      testThis(fixtures.empty, "''")
     })
     test('pseudoEmpty', () => {
-      testThis(fixtures.pseudoEmpty, '\'\u200B\'')
+      testThis(fixtures.pseudoEmpty, "'​'")
     })
     test('space', () => {
-      testThis(fixtures.space, '\'Burger King\'')
+      testThis(fixtures.space, "'Burger King'")
     })
     test('singleQuote', () => {
-      testThis(fixtures.singleQuote, '"McDonald\'s"')
+      testThis(fixtures.singleQuote, "'McDonald''s'")
     })
     test('doubleQuote', () => {
-      testThis(fixtures.doubleQuote, '\'"Amogus"\'')
+      testThis(fixtures.doubleQuote, "'\"Amogus\"'")
     })
     test('quotes', () => {
-      testThis(fixtures.quotes, '\'It\'\'s a so-called "wigger".\'')
+      testThis(fixtures.quotes, "'It''s a so-called \"widget\".'")
     })
     test('specials', () => {
-      testThis(fixtures.specials, '\'< ( $ ^ # ` \'\' - : " ඩ \\ ! + ; | & * ) >\'')
+      testThis(fixtures.specials, "'< ( $ ^ # ` '' - : \" ඩ \\ ! + ; | & * ) >'")
     })
     test('multiline', () => {
-      testThis(fixtures.multiline, '\'①\r\n②\n\'')
+      testThis(fixtures.multiline, "'①\r\n②\n'")
     })
     test('windows path', () => {
       testThis(String.raw`C:\Users\jaid\Pictures\test image.png`, String.raw`'C:\Users\jaid\Pictures\test image.png'`)
     })
     test('value with backtick and dollar, no double quote', () => {
-      // Single quote present, no double quote → double-quoted string, backtick and $ escaped
-      testThis("foo`$bar's", '"foo``\`$bar\'s"')
+      // Backticks and dollar signs remain literal inside single quotes.
+      testThis("foo`$bar's", "'foo`$bar''s'")
     })
   })
   describe('template literal', () => {
@@ -188,34 +184,10 @@ describe('escapePowershellString', () => {
       testThis(escape => escape`$text = ${fixtures.space}`, '$text = \'Burger King\'')
     })
   })
-  describe.if(Boolean(Bun.which('pwsh') ?? Bun.which('powershell')))('real', () => {
-    const pwshExecutable = Bun.which('pwsh') ?? Bun.which('powershell')!
-    const runPwsh = async (script: string) => {
-      const proc = Bun.spawn([pwshExecutable, '-NoProfile', '-Command', script], {
-        stdout: 'pipe',
-      })
-      return (await new Response(proc.stdout).text()).trim()
-    }
-    test('basic', async () => {
-      const result = await runPwsh(`Write-Output ${escapePowershellString(fixtures.space)}`)
-      expect(result).toBe(fixtures.space)
-    })
-    test('single quote', async () => {
-      const result = await runPwsh(`Write-Output ${escapePowershellString(fixtures.singleQuote)}`)
-      expect(result).toBe(fixtures.singleQuote)
-    })
-    test('double quote', async () => {
-      const result = await runPwsh(`Write-Output ${escapePowershellString(fixtures.doubleQuote)}`)
-      expect(result).toBe(fixtures.doubleQuote)
-    })
-    test('both quotes', async () => {
-      const result = await runPwsh(`Write-Output ${escapePowershellString(fixtures.quotes)}`)
-      expect(result).toBe(fixtures.quotes)
-    })
-    test('windows path', async () => {
-      const path = String.raw`C:\Windows\System32`
-      const result = await runPwsh(`Write-Output ${escapePowershellString(path)}`)
-      expect(result).toBe(path)
+  describe.if(Boolean(powershell))('real', () => {
+    test.each(Object.entries(fixtures))('%s', async (_name, value) => {
+      const script = `[Console]::Write(${escapePowershellString(value)})`
+      expect(await runPowershell(script)).toBe(value)
     })
   })
 })
@@ -225,36 +197,36 @@ describe('escapeXmlAttribute', () => {
   }
   describe('fixture', () => {
     test('basic', () => {
-      testThis(fixtures.foo, 'bar')
+      testThis(fixtures.foo, '"bar"')
     })
     test('empty', () => {
-      testThis(fixtures.empty, '')
+      testThis(fixtures.empty, '""')
     })
     test('pseudoEmpty', () => {
-      testThis(fixtures.pseudoEmpty, '\u200B')
+      testThis(fixtures.pseudoEmpty, '"​"')
     })
     test('space', () => {
-      testThis(fixtures.space, '\'Burger King\'')
+      testThis(fixtures.space, '"Burger King"')
     })
     test('singleQuote', () => {
-      testThis(fixtures.singleQuote, '"McDonald\'s"')
+      testThis(fixtures.singleQuote, "\"McDonald's\"")
     })
     test('doubleQuote', () => {
-      testThis(fixtures.doubleQuote, '\'"Amogus"\'')
+      testThis(fixtures.doubleQuote, '"&quot;Amogus&quot;"')
     })
     test('quotes', () => {
-      testThis(fixtures.quotes, '\'It\'s a so-called "wigger".\'')
+      testThis(fixtures.quotes, "\"It's a so-called &quot;widget&quot;.\"")
     })
     test('specials', () => {
-      testThis(fixtures.specials, '\'< ( $ ^ # ` \' - : " ඩ \\ ! + ; | & * ) >\'')
+      testThis(fixtures.specials, "\"&lt; ( $ ^ # ` ' - : &quot; ඩ \\ ! + ; | &amp; * ) >\"")
     })
     test('multiline', () => {
-      testThis(fixtures.multiline, '\'①\r\n②\n\'')
+      testThis(fixtures.multiline, '"①&#xD;&#xA;②&#xA;"')
     })
   })
   describe('template literal', () => {
     test('simple', () => {
-      testThis(escape => escape`value=${fixtures.space}`, 'value=\'Burger King\'')
+      testThis(escape => escape`value=${fixtures.space}`, 'value="Burger King"')
     })
   })
 })
@@ -264,31 +236,31 @@ describe('escapeYamlString', () => {
   }
   describe('fixture', () => {
     test('basic', () => {
-      testThis(fixtures.foo, 'bar')
+      testThis(fixtures.foo, "'bar'")
     })
     test('empty', () => {
-      testThis(fixtures.empty, '\'\'')
+      testThis(fixtures.empty, "''")
     })
     test('pseudoEmpty', () => {
-      testThis(fixtures.pseudoEmpty, '\u200B')
+      testThis(fixtures.pseudoEmpty, "'​'")
     })
     test('space', () => {
-      testThis(fixtures.space, 'Burger King')
+      testThis(fixtures.space, "'Burger King'")
     })
     test('singleQuote', () => {
-      testThis(fixtures.singleQuote, 'McDonald\'s')
+      testThis(fixtures.singleQuote, "'McDonald''s'")
     })
     test('doubleQuote', () => {
-      testThis(fixtures.doubleQuote, '"Amogus"')
+      testThis(fixtures.doubleQuote, "'\"Amogus\"'")
     })
     test('quotes', () => {
-      testThis(fixtures.quotes, 'It\'s a so-called "wigger".')
+      testThis(fixtures.quotes, "'It''s a so-called \"widget\".'")
     })
     test('specials', () => {
-      testThis(fixtures.specials, '"< ( $ ^ # ` \' - : " ඩ \\ ! + ; | & * ) >"')
+      testThis(fixtures.specials, "'< ( $ ^ # ` '' - : \" ඩ \\ ! + ; | & * ) >'")
     })
     test('multiline', () => {
-      testThis(fixtures.multiline, '\'①\r\n②\n\'')
+      testThis(fixtures.multiline, escapedMultilineDoubleQuoted)
     })
     test('quotes strings starting with special YAML characters', () => {
       expect(escapeYamlString('#comment')).toBe('\'#comment\'')
@@ -308,15 +280,15 @@ describe('escapeYamlString', () => {
       const foo = '#comment'
       testThis(escape => escape`value: ${foo}`, 'value: \'#comment\'')
     })
-    test.todo('array input', () => {
+    test('array input', () => {
       const array = [fixtures.foo, 'comma,', fixtures.space]
-      testThis(escape => escape`value: ${array}`, 'value: [bar, Burger King]')
+      testThis(escape => escape`value: ${array}`, "value: ['bar', 'comma,', 'Burger King']")
     })
   })
   describe('real', () => {
     test('basic', () => {
-      const json = escapeYamlString`foo: ${fixtures.foo}`
-      const parsed = Bun.YAML.parse(json)
+      const yaml = escapeYamlString`foo: ${fixtures.foo}`
+      const parsed = Bun.YAML.parse(yaml)
       expect(parsed).toEqual({foo: fixtures.foo})
     })
   })
@@ -345,7 +317,7 @@ describe('escapeRustString', () => {
       testThis(fixtures.doubleQuote, String.raw`"\"Amogus\""`)
     })
     test('quotes', () => {
-      testThis(fixtures.quotes, String.raw`"It's a so-called \"wigger\"."`)
+      testThis(fixtures.quotes, String.raw`"It's a so-called \"widget\"."`)
     })
     test('specials', () => {
       testThis(fixtures.specials, '"< ( $ ^ # ` \' - : \\" ඩ \\\\ ! + ; | & * ) >"')
@@ -359,7 +331,7 @@ describe('escapeRustString', () => {
       testThis(escape => escape`let text = ${fixtures.foo};`, 'let text = "bar";')
     })
     test('escaping', () => {
-      testThis(escape => escape`let text = ${fixtures.quotes};`, String.raw`let text = "It's a so-called \"wigger\".";`)
+      testThis(escape => escape`let text = ${fixtures.quotes};`, String.raw`let text = "It's a so-called \"widget\".";`)
     })
   })
   describe.if(Boolean(Bun.which('rustc')))('real', () => {
@@ -403,7 +375,7 @@ describe('escapeJavascriptString', () => {
       testThis(fixtures.doubleQuote, '\'"Amogus"\'')
     })
     test('quotes', () => {
-      testThis(fixtures.quotes, '`It\'s a so-called "wigger".`')
+      testThis(fixtures.quotes, '`It\'s a so-called "widget".`')
     })
     test('specials', () => {
       testThis(fixtures.specials, '\'<\ ( $ ^ # ` \\\' - : " ඩ \\\\ ! + ; | & * ) >\'')
@@ -420,7 +392,7 @@ describe('escapeJavascriptString', () => {
       testThis(escape => escape`const text = ${fixtures.singleQuote}`, 'const text = "McDonald\'s"')
     })
     test('backtick-escaping', () => {
-      testThis(escape => escape`const text = ${fixtures.quotes}`, 'const text = `It\'s a so-called "wigger".`')
+      testThis(escape => escape`const text = ${fixtures.quotes}`, 'const text = `It\'s a so-called "widget".`')
     })
     test('array input', () => {
       const array = [fixtures.foo, fixtures.space]
@@ -436,7 +408,7 @@ describe('escapeJavascriptString', () => {
     test('with quotes', () => {
       const jsCode = escapeJavascriptString`const text = ${fixtures.quotes}; text`
       const result = eval(jsCode)
-      expect(result).toBe('It\'s a so-called "wigger".')
+      expect(result).toBe('It\'s a so-called "widget".')
     })
   })
 })
@@ -464,7 +436,7 @@ describe('escapePythonString', () => {
       testThis(fixtures.doubleQuote, '\'"Amogus"\'')
     })
     test('quotes', () => {
-      testThis(fixtures.quotes, String.raw`'It\'s a so-called "wigger".'`)
+      testThis(fixtures.quotes, String.raw`'It\'s a so-called "widget".'`)
     })
     test('specials', () => {
       testThis(fixtures.specials, '\'<\ ( $ ^ # ` \\\' - : " ඩ \\\\ ! + ; | & * ) >\'')
@@ -481,36 +453,12 @@ describe('escapePythonString', () => {
       testThis(escape => escape`text = ${fixtures.singleQuote}`, 'text = "McDonald\'s"')
     })
   })
-  describe.if(Boolean(Bun.which('python3') ?? Bun.which('python')))('real', () => {
-    test('basic', async () => {
-      const pythonScript = escapePythonString`print(${fixtures.space})`
-      const pythonExecutable = Bun.which('python3') ?? Bun.which('python')!
-      const proc = Bun.spawn([pythonExecutable, '-c', pythonScript], {
-        stdout: 'pipe',
-        stderr: 'pipe',
-      })
-      const result = await new Response(proc.stdout).text()
-      const exitCode = await proc.exited
-      // Skip test if Python is broken (common on Windows with missing DLLs)
-      if (exitCode !== 0) {
-        return
-      }
-      expect(result.trim()).toBe(fixtures.space)
-    })
-    test('with quotes', async () => {
-      const pythonScript = escapePythonString`print(${fixtures.quotes})`
-      const pythonExecutable = Bun.which('python3') ?? Bun.which('python')!
-      const proc = Bun.spawn([pythonExecutable, '-c', pythonScript], {
-        stdout: 'pipe',
-        stderr: 'pipe',
-      })
-      const result = await new Response(proc.stdout).text()
-      const exitCode = await proc.exited
-      // Skip test if Python is broken (common on Windows with missing DLLs)
-      if (exitCode !== 0) {
-        return
-      }
-      expect(result.trim()).toBe('It\'s a so-called "wigger".')
+  describe.if(Boolean(python))('real', () => {
+    test('fixtures', async () => {
+      const inputs = Object.values(fixtures)
+      const literals = inputs.map(value => escapePythonString(value))
+      const source = 'import ast,json,sys; sys.stdout.write(json.dumps([ast.literal_eval(text) for text in json.load(sys.stdin)]))'
+      expect(JSON.parse(await run([python!, '-c', source], JSON.stringify(literals)))).toEqual(inputs)
     })
   })
 })
@@ -538,7 +486,7 @@ describe('escapeJsonString', () => {
       testThis(fixtures.doubleQuote, String.raw`"\"Amogus\""`)
     })
     test('quotes', () => {
-      testThis(fixtures.quotes, String.raw`"It's a so-called \"wigger\"."`)
+      testThis(fixtures.quotes, String.raw`"It's a so-called \"widget\"."`)
     })
     test('specials', () => {
       testThis(fixtures.specials, '"< ( $ ^ # ` \' - : \\" ඩ \\\\ ! + ; | & * ) >"')

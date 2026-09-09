@@ -32,7 +32,7 @@ export const chooseEnclosing = (value: string, options?: Options['parameter']) =
   let smallest = Number.MAX_VALUE
   let highest = 0
   const counts = symbols.map(symbol => {
-    const regex = new RegExp(symbol, 'g')
+    const regex = new RegExp(RegExp.escape(symbol), 'g')
     const match = value.match(regex)
     const count = match?.length ?? 0
     if (smallest > count) {

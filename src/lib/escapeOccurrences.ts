@@ -1,9 +1,9 @@
 type Escaper = (needle: RegExp | string, iterationIndex: number, stringIndex: number) => string
 
-export const escapeOccurences = (haystack: string, needle: RegExp | string, escapeWith: Escaper | string = '\\') => {
+export const escapeOccurrences = (haystack: string, needle: RegExp | string, escapeWith: Escaper | string = '\\') => {
   if (typeof escapeWith === 'string') {
     if (typeof needle === 'string') {
-      return haystack.replaceAll(needle, escapeWith + needle)
+      return haystack.replaceAll(needle, () => escapeWith + needle)
     }
     return haystack.replaceAll(needle, match => escapeWith + match)
   }

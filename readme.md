@@ -10,18 +10,96 @@ bun add escapers
 
 ## Usage
 
-```ts
-import * as escapers from 'escapers'
+The package exports nine functions. Each accepts a string directly or works as a template tag. There are no public options, configuration objects or additional type exports.
 
-console.log(escapers)
+```ts
+import {escapeBash, escapePowershell, escapePowershellString, escapePythonString, escapeXmlAttribute, escapeYamlString} from 'escapers'
+
+escapeBash("can't!") // 'can'\''t!'
+escapePowershellString('Don’t') // 'Don’’t'
+escapePythonString('a\0b') // 'a\x00b'
+escapeXmlAttribute('A & B') // "A &amp; B"
+escapeYamlString('hello # world') // 'hello # world'
+
+const files = ['notes.txt', 'draft 1.txt']
+const command = escapeBash`cat -- ${files}`
+// cat -- 'notes.txt' 'draft 1.txt'
+
+const powershell = escapePowershell`Get-Content -LiteralPath ${'draft 1.txt'}`
+// Get-Content -LiteralPath 'draft 1.txt'
+
+const xml = escapeXmlAttribute`<item label=${'A & B'}/>`
+// <item label="A &amp; B"/>
+
+const yaml = escapeYamlString`items: ${['a,b', 123]}`
+// items: ['a,b', '123']
 ```
 
-## Options
+The comments above show generated source, not the value after a shell or parser interprets it.
 
-| Option | Type | Default | Description |
-| --- | --- | --- | --- |
-| See exported TypeScript types | varies | varies | The public option types are exported from the package and are the source of truth. |
+## Functions
 
-## Examples
+| Export | Direct string result | Array substitution in a template |
+| --- | --- | --- |
+| `escapeBash` | One quoted Bash argument | Separate quoted arguments |
+| `escapePowershell` | One quoted PowerShell argument | Separate quoted arguments |
+| `escapePowershellString` | One PowerShell string literal | One string made with `String(array)` |
+| `escapeXmlAttribute` | One quoted XML attribute value | One string made with `String(array)` |
+| `escapeYamlString` | One quoted YAML scalar | A flow sequence of strings |
+| `escapeRustString` | One Rust string literal | One string made with `String(array)` |
+| `escapeJavascriptString` | One JavaScript string literal | An array of strings |
+| `escapePythonString` | One Python string literal | One string made with `String(array)` |
+| `escapeJsonString` | One JSON string literal | An array of strings |
 
-See the test suite in [./test](./test) for small, executable examples.
+Template substitutions are converted with `String(value)` before escaping. For the functions with special array handling, each element is converted separately. Numbers, booleans, `null` and `undefined` become strings rather than retaining their original types. Nested arrays are not serialized recursively. An empty array expands to no arguments for shell tags and to `[]` for the array-producing tags.
+
+```ts
+import {escapeJavascriptString, escapeJsonString, escapeRustString} from 'escapers'
+
+const javascript = escapeJavascriptString`const values = ${['hello', 123]}`
+// const values = ['hello', '123']
+
+const json = escapeJsonString`{"values": ${['hello', 123]}}`
+// {"values": ["hello", "123"]}
+
+const rust = escapeRustString`let text = ${'hello'};`
+// let text = "hello";
+```
+
+## Template boundaries
+
+Template text is trusted syntax and is copied unchanged. Only substitutions are escaped. Each substitution must occupy a complete argument, literal or attribute value; it must not be placed inside existing quotes or used as an arbitrary source-code fragment.
+
+```ts
+const value = 'A & B'
+
+escapeXmlAttribute`<item label=${value}/>` // Correct: the substitution supplies its own quotes.
+escapeXmlAttribute`<item label="${value}"/>` // Incorrect: the surrounding quotes conflict with the generated literal.
+```
+
+Shell quoting does not stop the receiving command from treating an argument beginning with `-` as an option. Use `--` where that command supports it. Use PowerShell’s `&` call operator when invoking an escaped executable path. These functions do not protect a second shell evaluation, `cmd.exe` or Windows batch-file parsing.
+
+JavaScript and JSON literals are not HTML escaping. Do not rely on them to make an HTML `<script>` element, a URL or another embedding context safe.
+
+## Encoding behavior and input limits
+
+Shell values are always quoted. Bash uses single-quoted fragments and an explicit escape for carriage returns so Git Bash does not discard them. Bash arguments cannot contain NUL. PowerShell uses one shared single-quoted literal encoder that preserves and doubles ASCII and recognized typographic single quotes; double quotes, backticks and dollar signs remain literal.
+
+XML output always uses double quotes. Ampersands, less-than signs and double quotes are escaped; tabs, carriage returns and line feeds use character references to preserve their values during XML attribute normalization. Values must contain characters allowed by XML 1.0. This encoder does not validate or remove invalid characters. Exact whitespace preservation assumes an ordinary string attribute rather than a DTD-declared tokenized attribute.
+
+YAML output targets YAML 1.2 scalar values and flow sequences. Printable text uses single quotes, with embedded apostrophes doubled. Control characters and line endings use YAML double-quoted escapes such as `\0`, `\a`, `\r`, `\n`, `\N`, `\L` and `\P`. The output stays on one physical line and does not add a trailing newline or a block scalar. The encoder does not use JSON serialization or a YAML dependency.
+
+Python output targets Python 3 and encodes NUL as `\x00`. Generated Python, Rust, XML and YAML source requires well-formed Unicode input; lone UTF-16 surrogates are outside that contract. Rust’s existing multiline raw-string path still does not preserve carriage returns, so avoid multiline Rust inputs containing `\r` until that path is corrected.
+
+Use current JavaScript runtimes with `RegExp.escape` support, such as current Bun, Node.js or Chromium. Shell integration tests cover Bash and PowerShell 7; they do not establish compatibility with legacy Windows PowerShell native-command argument passing.
+
+## Development
+
+```bash
+bun install --frozen-lockfile
+bun run typecheck
+bun test
+bunx --bun eslint .
+```
+
+Execution tests probe Bash, PowerShell and Python before using them. Missing interpreters produce explicit local skips; CI requires those interpreters. On Windows, Git Bash is preferred over the legacy `bash.exe` launcher. YAML tests use Bun’s parser, and XML tests use Python’s standard-library parser. Type checking runs in the lint workflow and before the publish workflow reaches its test and publish steps.

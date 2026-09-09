@@ -1,7 +1,7 @@
 import type {OptisParameter, OptisProcessed} from 'optis'
 
 import {chooseEnclosing, defaultOptions as parentDefaultOptions} from './chooseEnclosing.ts'
-import {escapeOccurences} from './escapeOccurences.ts'
+import {escapeOccurrences} from './escapeOccurrences.ts'
 
 type OptionsSetup = {
   defaults: typeof defaultOptions
@@ -14,7 +14,7 @@ type Options = {
 
 const defaultOptions = {
   ...parentDefaultOptions,
-  escape: '\\' as Parameters<typeof escapeOccurences>[2] | false,
+  escape: '\\' as Parameters<typeof escapeOccurrences>[2] | false,
 }
 export const addEnclosing = (value: string, options?: Options['parameter']) => {
   const mergedOptions: Options['merged'] = {
@@ -32,10 +32,10 @@ export const addEnclosing = (value: string, options?: Options['parameter']) => {
     return enclose(value)
   }
   if (typeof mergedOptions.escape === 'string') {
-    const escapedValue = value.replaceAll(outerSymbol, mergedOptions.escape + outerSymbol)
+    const escapedValue = value.replaceAll(outerSymbol, () => mergedOptions.escape + outerSymbol)
     return enclose(escapedValue)
   }
-  const escapedValue = escapeOccurences(value, outerSymbol, mergedOptions.escape)
+  const escapedValue = escapeOccurrences(value, outerSymbol, mergedOptions.escape)
   return enclose(escapedValue)
 }
 

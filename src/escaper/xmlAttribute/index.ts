@@ -1,10 +1,12 @@
-import {addEnclosing} from '../../lib/addEnclosing.ts'
+const replacements: Record<string, string> = {
+  '&': '&amp;',
+  '<': '&lt;',
+  '"': '&quot;',
+  '\t': '&#x9;',
+  '\r': '&#xD;',
+  '\n': '&#xA;',
+}
 
 export const escapeXmlAttribute = (value: string) => {
-  if (!/[\s"']/.test(value)) {
-    return value
-  }
-  return addEnclosing(value, {
-    escape: false,
-  })
+  return `"${value.replaceAll(/[\t\n\r"&<]/gu, character => replacements[character])}"`
 }
