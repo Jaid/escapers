@@ -29,6 +29,6 @@
     "eslint-config-jaid": "^26.0.0",
     "forward-slash-path": "^0.3.0",
     "tsconfig-jaid-bun": "^16.0.0",
-    "typescript": "^7.0.2"
+    "typescript": "npm:typescript-classic@6.0.4"
   }
 }
