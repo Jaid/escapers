@@ -10,7 +10,6 @@
         "type-fest": "^5.9.0",
       },
       "devDependencies": {
-        "bun-types": "^1.4.2",
         "eslint": "^10.10.0",
         "eslint-config-jaid": "^26.0.0",
         "forward-slash-path": "^0.3.0",
