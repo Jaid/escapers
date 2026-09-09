@@ -5,7 +5,6 @@ import * as path from 'forward-slash-path'
 import {escapeBash, escapeJavascriptString, escapeJsonString, escapePowershell, escapePowershellString, escapePythonString, escapeRustString, escapeXmlAttribute, escapeYamlString} from '../src/main.ts'
 
 const escapedControlCharacters = (value: string) => value.replaceAll('\r', String.raw`\r`).replaceAll('\n', String.raw`\n`)
-
 const fixtures = {
   foo: 'bar',
   empty: '',
@@ -19,7 +18,6 @@ const fixtures = {
 }
 const escapedMultilineSingleQuoted = `'${escapedControlCharacters(fixtures.multiline)}'`
 const escapedMultilineDoubleQuoted = `"${escapedControlCharacters(fixtures.multiline)}"`
-
 const testFixture = (input: ((escape: Function) => string) | string, escapeFunction: (value: string) => string, expectedResult: RegExp | string) => {
   const result = typeof input === 'string' ? escapeFunction(input) : input(escapeFunction)
   if (expectedResult instanceof RegExp) {

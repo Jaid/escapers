@@ -15,8 +15,8 @@
     "#src/*": "./src/*"
   },
   "scripts": {
-    "test": "bun test --max-concurrency 1 ./test",
-    "build": "build_lib --verbose"
+    "build": "build_lib --verbose",
+    "test": "bun test --max-concurrency 1 ./test"
   },
   "dependencies": {
     "es-toolkit": "1.52.0",
