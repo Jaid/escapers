@@ -10,7 +10,7 @@ bun add escapers
 
 ## Usage
 
-The package provides `createEscaper` as its default export and nine built-in escapers as named exports. Every escaper accepts a string directly or works as a template tag. Internal helpers are not part of the public API.
+The package provides `createEscaper` as its default export and nine built-in escapers as named exports. Every escaper accepts a string directly or works as a template tag. The package has no runtime dependencies.
 
 ```ts
 import {escapeBash, escapePowershell, escapePowershellString, escapePythonString, escapeXmlAttribute, escapeYamlString} from 'escapers'
@@ -51,7 +51,7 @@ The comments above show generated source, not the value after a shell or parser 
 | `escapePythonString` | One Python string literal | One string made with `String(array)` |
 | `escapeJsonString` | One JSON string literal | An array of strings |
 
-Template substitutions are converted with `String(value)` before escaping. For the functions with special array handling, each element is converted separately. Numbers, booleans, `null` and `undefined` become strings rather than retaining their original types. Nested arrays are not serialized recursively. An empty array expands to no arguments for shell tags and to `[]` for the array-producing tags.
+Template substitutions are converted with `String(value)` before escaping. For the functions with special array handling, each element is converted separately. Sparse array slots are treated as `undefined`. Numbers, booleans, `null` and `undefined` become strings rather than retaining their original types. Nested arrays are not serialized recursively. An empty array expands to no arguments for shell tags and to `[]` for the array-producing tags.
 
 ```ts
 import {escapeJavascriptString, escapeJsonString, escapeRustString} from 'escapers'
@@ -109,7 +109,7 @@ Both callbacks are synchronous. Their output is inserted literally, without a se
 
 ## Template boundaries
 
-Template text is trusted syntax and is copied unchanged. Only substitutions are escaped. Each substitution must occupy a complete argument, literal or attribute value; it must not be placed inside existing quotes or used as an arbitrary source-code fragment.
+Template text is trusted syntax. The tag uses the cooked text, so JavaScript escape sequences such as `\n` are interpreted before substitutions are inserted. Invalid escape sequences throw a `SyntaxError`. Only substitutions are escaped. Each substitution must occupy a complete argument, literal or attribute value; it must not be placed inside existing quotes or used as an arbitrary source-code fragment.
 
 ```ts
 const value = 'A & B'
@@ -124,15 +124,15 @@ JavaScript and JSON literals are not HTML escaping. Do not rely on them to make 
 
 ## Encoding behavior and input limits
 
-Shell values are always quoted. Bash uses single-quoted fragments and an explicit escape for carriage returns so Git Bash does not discard them. Bash arguments cannot contain NUL. PowerShell uses one shared single-quoted literal encoder that preserves and doubles ASCII and recognized typographic single quotes; double quotes, backticks and dollar signs remain literal.
+Shell values are always quoted. Bash uses single-quoted fragments and an explicit escape for carriage returns so Git Bash does not discard them. `escapeBash` throws a `TypeError` for NUL because Bash arguments cannot contain it. PowerShell uses one shared single-quoted literal encoder that preserves and doubles ASCII and recognized typographic single quotes; double quotes, backticks and dollar signs remain literal.
 
 XML output always uses double quotes. Ampersands, less-than signs and double quotes are escaped; tabs, carriage returns and line feeds use character references to preserve their values during XML attribute normalization. Values must contain characters allowed by XML 1.0. This encoder does not validate or remove invalid characters. Exact whitespace preservation assumes an ordinary string attribute rather than a DTD-declared tokenized attribute.
 
 YAML output targets YAML 1.2 scalar values and flow sequences. Printable text uses single quotes, with embedded apostrophes doubled. Control characters and line endings use YAML double-quoted escapes such as `\0`, `\a`, `\r`, `\n`, `\N`, `\L` and `\P`. The output stays on one physical line and does not add a trailing newline or a block scalar. The encoder does not use JSON serialization or a YAML dependency.
 
-Python output targets Python 3 and encodes NUL as `\x00`. Generated Python, Rust, XML and YAML source requires well-formed Unicode input; lone UTF-16 surrogates are outside that contract. Rust’s existing multiline raw-string path still does not preserve carriage returns, so avoid multiline Rust inputs containing `\r` until that path is corrected.
+JavaScript and JSON escape lone UTF-16 surrogates so the generated source survives UTF-8 encoding. JavaScript and Python choose a delimiter that minimizes escaping. JavaScript never uses backticks for values containing `${`. Python encodes NUL as `\x00` so following digits stay separate.
 
-Use current JavaScript runtimes with `RegExp.escape` support, such as current Bun, Node.js or Chromium. Shell integration tests cover Bash and PowerShell 7; they do not establish compatibility with legacy Windows PowerShell native-command argument passing.
+Rust uses raw strings for multiline values when possible. It switches to escaped strings for carriage returns, direction controls and embedded raw-string terminators (`"#`). This preserves CRLF even though Rust normalizes source line endings. Python, Rust, XML and YAML require well-formed Unicode input.
 
 ## Development
 
@@ -143,4 +143,4 @@ bun test
 bunx --bun eslint .
 ```
 
-Execution tests probe Bash, PowerShell and Python before using them. Missing interpreters produce explicit local skips; CI requires those interpreters. On Windows, Git Bash is preferred over the legacy `bash.exe` launcher. YAML tests use Bun’s parser, and XML tests use Python’s standard-library parser. Type checking runs in the lint workflow and before the publish workflow reaches its test and publish steps.
+Integration tests use Bash (Git Bash on Windows), PowerShell 7 (`pwsh`), Python 3 and `rustc`. Missing executables cause local skips but fail CI. YAML tests use Bun’s parser and XML tests use Python’s standard-library parser.

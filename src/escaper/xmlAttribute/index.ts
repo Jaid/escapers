@@ -8,5 +8,5 @@ const replacements: Record<string, string> = {
 }
 
 export const escapeXmlAttribute = (value: string) => {
-  return `"${value.replaceAll(/[\t\n\r"&<]/gu, character => replacements[character])}"`
+  return `"${value.replaceAll(/[\t\n\r"&<]/gu, character => replacements[character]!)}"`
 }

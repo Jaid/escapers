@@ -1,41 +1,30 @@
-import {expect} from 'bun:test'
+import {expect, test} from 'bun:test'
 
-const findRuntime = (candidates: Array<string>, probe: Array<string>) => {
-  for (const candidate of candidates) {
-    const executable = Bun.which(candidate)
-    if (!executable) {
-      continue
+const windows = process.platform === 'win32'
+export const bash = windows ? Bun.which(`${process.env.ProgramFiles ?? 'C:/Program Files'}/Git/bin/bash.exe`) : Bun.which('bash')
+export const python = Bun.which(windows ? 'python' : 'python3')
+export const powershell = Bun.which('pwsh')
+export const rustc = Bun.which('rustc')
+
+if (process.env.CI) {
+  test('CI provides every integration runtime', () => {
+    for (const [name, executable] of Object.entries({
+      bash,
+      python,
+      powershell,
+      rustc,
+    })) {
+      expect(executable, name).toBeTruthy()
     }
-    const result = Bun.spawnSync([executable, ...probe], {
-      stdin: 'ignore',
-      stdout: 'pipe',
-      stderr: 'pipe',
-      timeout: 5000,
-    })
-    if (result.exitCode === 0 && result.stdout.toString() === 'escapers-ready') {
-      return executable
-    }
-  }
+  })
 }
 
-export const bash = findRuntime([
-  ...process.platform === 'win32' ? [`${process.env.ProgramFiles ?? 'C:/Program Files'}/Git/bin/bash.exe`] : [],
-  'bash',
-], ['--noprofile', '--norc', '-c', "printf '%s' escapers-ready"])
-
-export const python = findRuntime(process.platform === 'win32' ? ['python', 'python3'] : ['python3', 'python'], ['-c', 'import sys; sys.stdout.write("escapers-ready")'])
-
-export const powershell = findRuntime(['pwsh', 'powershell'], ['-NoProfile', '-NonInteractive', '-Command', "[Console]::Write('escapers-ready')"])
-
-export const run = async (arguments_: Array<string>, input?: string) => {
-  const child = Bun.spawn(arguments_, {
-    env: {
-      ...process.env,
-      PYTHONUTF8: '1',
-    },
+export const run = async (command: Array<string>, input?: string) => {
+  const child = Bun.spawn(command, {
     stdin: input === undefined ? 'ignore' : new Blob([input]),
     stdout: 'pipe',
     stderr: 'pipe',
+    timeout: 15_000,
   })
   const [stdout, stderr, exitCode] = await Promise.all([
     new Response(child.stdout).text(),
@@ -45,9 +34,4 @@ export const run = async (arguments_: Array<string>, input?: string) => {
   expect(exitCode, stderr).toBe(0)
   expect(stderr).toBe('')
   return stdout
-}
-
-export const runPowershell = (script: string) => {
-  const source = `$ErrorActionPreference = 'Stop'; [Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false); ${script}`
-  return run([powershell!, '-NoProfile', '-NonInteractive', '-EncodedCommand', Buffer.from(source, 'utf16le').toString('base64')])
 }
