@@ -1,6 +1,6 @@
 {
   "name": "escapers",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "type": "module",
   "description": "Template-tag-friendly escapers for shells, strings and markup.",
   "author": "Jaid <jaid.jsx@gmail.com> (https://github.com/Jaid)",
