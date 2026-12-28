@@ -139,8 +139,11 @@ Rust uses raw strings for multiline values when possible. It switches to escaped
 ```bash
 bun install --frozen-lockfile
 bun run typecheck
-bun test
-bunx --bun eslint .
+bun run lint
+bun run test
+bun run build
 ```
+
+Use the Bun version in `package.json`. Bundil writes the publishable ESM package and its declarations to `dist/escapers/production/`. The release workflow publishes that directory on version tags.
 
 Integration tests use Bash (Git Bash on Windows), PowerShell 7 (`pwsh`), Python 3 and `rustc`. Missing executables cause local skips but fail CI. YAML tests use Bun’s parser and XML tests use Python’s standard-library parser.

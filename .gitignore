@@ -6,15 +6,10 @@
 !.vscode/extensions.json
 !.vscode/*.code-snippets
 
-# Generated or temporary content
 /out/
 /dist/
 /temp/
 /private/
 
-# dotenv
 .env
-
-
-# Bun
 node_modules/

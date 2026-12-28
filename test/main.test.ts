@@ -1,7 +1,8 @@
 import {describe, expect, test} from 'bun:test'
-import {mkdtempDisposable} from 'node:fs/promises'
 import {tmpdir} from 'node:os'
 import {runInNewContext} from 'node:vm'
+
+import fs from 'fs-extra'
 
 import {escapeBash, escapeJavascriptString, escapeJsonString, escapePowershell, escapePowershellString, escapePythonString, escapeRustString, escapeXmlAttribute, escapeYamlString} from '../src/main.ts'
 import {bash, powershell, python, run, rustc} from './lib/runtime.ts'
@@ -102,7 +103,7 @@ test.skipIf(!rustc)('Rust compiles multiline strings with CRLF, bare CR, raw-str
   const inputs = [...values, 'a\nb', 'a\r\nb', 'a\rb\nc', '"#\n', '\u{202E}\n', '\0' + '7']
   const literals = inputs.map(value => escapeRustString(value)).join(', ')
   const source = String.raw`fn main() { print!("{}", [${literals}].join("\0")); }`
-  await using folder = await mkdtempDisposable(`${tmpdir()}/escapers-`)
+  await using folder = await fs.promises.mkdtempDisposable(`${tmpdir()}/escapers-`)
   const executable = `${folder.path}/roundtrip${process.platform === 'win32' ? '.exe' : ''}`
   await run([rustc!, '-', '-o', executable], source)
   expect(await run([executable])).toBe(inputs.join('\0'))
